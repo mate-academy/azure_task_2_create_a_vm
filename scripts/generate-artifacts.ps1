@@ -50,6 +50,29 @@ if (-not (Test-Path "$tempFolderPath")) {
 
 Write-Output "Exporting resources template"
 Export-AzResourceGroup -ResourceGroupName $rgName -Path "$tempFolderPath/$resourcesTemplateName" -Force
+Write-Output "Removing securityProfile from exported VM template"
+
+$templatePath = "$tempFolderPath/$resourcesTemplateName"
+
+$template = Get-Content $templatePath -Raw | ConvertFrom-Json -AsHashtable
+
+$vmResources = @(
+    $template.resources |
+    Where-Object { $_.type -eq "Microsoft.Compute/virtualMachines" }
+)
+
+if ($vmResources.Count -ne 1) {
+    throw "Expected exactly one Virtual Machine in exported template."
+}
+
+foreach ($vmResource in $vmResources) {
+    $vmResource.properties.Remove("securityProfile")
+}
+
+$template | ConvertTo-Json -Depth 100 |
+    Set-Content -Path $templatePath -Encoding utf8
+
+Write-Output "SecurityProfile removed from exported template."
 
 Write-Output "Uploading resources template"
 $ResourcesTemplateBlob = @{
